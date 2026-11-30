@@ -74,7 +74,21 @@ export function epValue(m, { ytg, down, dist, secs = 900, sd = 0 }) {
 }
 
 const sigmoid = (z) => 1 / (1 + Math.exp(-z));
-export const fgProb = (m, ytg) => sigmoid(m.fg[0] + m.fg[1] * (ytg + 17));
+// Make probability by kick distance (yards to the goal + 17). The fitted curve comes
+// from this season's attempts, almost all inside 55 yards, so past that it's
+// extrapolating, and it's too kind (it said 29% from 65 in college). Taper it off
+// through the range where real attempts thin out: to 0 by 70 yards in college, 74
+// in the NFL.
+const FG_TAPER = { cfb: [57, 70], nfl: [60, 74] };
+export const fgProb = (m, ytg) => {
+  const dist = ytg + 17;
+  const p = sigmoid(m.fg[0] + m.fg[1] * dist);
+  const [from, to] = FG_TAPER[m.league] || FG_TAPER.nfl;
+  if (dist <= from) return p;
+  if (dist >= to) return 0;
+  const t = (dist - from) / (to - from);
+  return p * (1 - t) * (1 - t * 0.5);
+};
 export const convProb = (m, dist) => sigmoid(m.conv[0] + m.conv[1] * Math.log(Math.max(1, Math.min(30, dist))));
 
 /** Opponent's yards to goal after a punt from ytg. Fitted table where available. */

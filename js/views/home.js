@@ -11,7 +11,7 @@ import { settings } from '../store/settings.js';
 import { LEAGUES, inSeason } from '../leagues.js';
 import { getTeamSchedule, getTodayGames, getTeams, getRatings, sortGames, needsLiveUpdates } from '../data/index.js';
 import { STATS, fmt, percentiles, ordinal, SCOPE } from '../data/statdefs.js';
-import { etISODate, addDays } from '../util/time.js';
+import { etISODate, addDays, sportsDay } from '../util/time.js';
 import { livePoller } from '../util/poller.js';
 import { crest, badge } from '../ui/components.js';
 import { gameCard, resultLine, nextLine } from '../ui/format.js';
@@ -82,7 +82,7 @@ export default {
         c.team.league === 'chsl' ? schedules.get(c.team)?.rank : powerRank(ratings[c.team.league], c.team), polls));
       // Teams with a game live or in the next 10 days first (your order otherwise);
       // a team whose season is over, like a club out of the playoffs, moves to the end.
-      const ranked = cards.map((c, i) => ({ c, i, active: isActive(schedules.get(c.team), todayGames[c.team.league], c.team) }))
+      const ranked = cards.map((c, i) => ({ c, i, active: isActive(schedules.get(c.team), todayGames[c.team.league], c.team, polls) }))
         .sort((a, b) => Number(b.active) - Number(a.active) || a.i - b.i);
       if (ranked.some((r, n) => scroller.children[n] !== r.c.el)) scroller.append(...ranked.map((r) => r.c.el));
       drawRecent(recent, cards.map((c) => ({ team: c.team, sched: schedules.get(c.team) })));
@@ -160,7 +160,7 @@ function drawCard(el, team, sched, todays, cfbIdx, power, polls = null) {
       h('div', { style: { minWidth: 0 } },
         h('div', { class: 'tc-meta' }, [league.name, standing].filter(Boolean).join(' · ')),
         h('div', { class: 'tc-name' }, team.short || team.name))),
-    body(team, sched, live, last, next),
+    body(team, sched, live, last, next, polls),
     h('div', { class: 'tc-stats' },
       stat('Record', sched?.record || '–'),
       team.league === 'cfb' ? pollStat(team.id, polls, rank, sched) : null,
@@ -187,7 +187,7 @@ function pollStat(id, polls, scheduleRank, sched) {
 
 const stat = (k, v) => h('div', { class: 'tc-stat' }, h('div', { class: 'k' }, k), h('div', { class: 'v' }, v));
 
-function body(team, sched, live, last, next) {
+function body(team, sched, live, last, next, polls = null) {
   if (!sched) return h('div', { class: 'tc-lines' }, h('div', { class: 'skeleton tc-loading' }));
   if (sched.error) return h('div', { class: 'tc-body' }, 'Schedule unavailable right now.');
 
@@ -209,7 +209,8 @@ function body(team, sched, live, last, next) {
       h('span', { class: `txt${r.outcome === 'L' ? ' loss' : ''}` }, r.text)));
   }
   lines.push(h('div', { class: 'tc-line' }, h('span', { class: 'k' }, 'Next'),
-    h('span', { class: 'txt' }, next ? nextLine(next, team.id) : (inSeason(team.league) ? 'Season over' : 'Off-season'))));
+    h('span', { class: 'txt' }, next ? nextLine(next, team.id)
+      : postseasonPending(team, sched, polls) || (inSeason(team.league) ? 'Season over' : 'Off-season'))));
   return h('div', { class: 'tc-lines' }, lines);
 }
 
@@ -361,7 +362,7 @@ function drawDidYouKnow(el, facts, head) {
  * Today's games are left to the Today section, so nothing shows twice.
  */
 function drawRecent(el, items) {
-  const yesterday = addDays(etISODate(), -1);
+  const yesterday = addDays(sportsDay(), -1); // the sports day before today's (rolls at 5 AM)
   const seen = new Set();
   const games = [];
   for (const { team, sched } of items) {
@@ -393,7 +394,24 @@ function watchCard(pick) {
 }
 
 /** Live now, or a game in the next 10 days (or still today). */
-function isActive(sched, todays, team) {
+/**
+ * College football between the regular season and the postseason: no next game on
+ * the schedule yet, but one is coming. 'Playoff TBD' for a team in the CFP top 12,
+ * 'Bowl TBD' for one with at least six wins; null otherwise (late Nov - mid Jan).
+ */
+function postseasonPending(team, sched, polls) {
+  if (team.league !== 'cfb' || !sched?.games) return null;
+  const d = new Date(); const m = d.getMonth() + 1; const day = d.getDate();
+  if (!((m === 11 && day >= 20) || m === 12 || (m === 1 && day <= 20))) return null;
+  if (sched.games.some((g) => g.status.state !== 'post')) return null; // a game is already scheduled
+  const cfp = polls?.cfp?.get(String(team.id));
+  if (cfp && cfp <= 12) return 'Playoff TBD';
+  const wins = Number(String(sched.record || '').split('-')[0]);
+  return wins >= 6 ? 'Bowl TBD' : null;
+}
+
+function isActive(sched, todays, team, polls = null) {
+  if (postseasonPending(team, sched, polls)) return true; // stays in its place until the bracket is out
   const now = Date.now();
   const games = [...(sched?.games || []), ...(todays || []).filter((g) => g.home?.team.id === String(team.id) || g.away?.team.id === String(team.id))];
   return games.some((g) => g.status.state === 'in' || (g.status.state === 'pre' && Date.parse(g.start) < now + 10 * 864e5 && Date.parse(g.start) > now - 6 * 3600e3));

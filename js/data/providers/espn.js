@@ -333,6 +333,7 @@ export async function getGame(league, gameId, { force = false } = {}) {
     text: dropFirstDownTag(p.text),
     away: p.awayScore, home: p.homeScore,
   }));
+  fixScoringScores(scoring, game);
 
   // Drives and plays (newest first)
   const drives = [...(j.drives?.previous || []), ...(j.drives?.current ? [j.drives.current] : [])];
@@ -631,4 +632,40 @@ export function checkedYtg(ytg, teamId, text, abbrToId) {
  */
 export function dropFirstDownTag(text) {
   return String(text || '').replace(/,?\s*\b1ST DOWN(?:\s+[A-Z]{2,})?\b\.?(?=\s*(?:[,.)]|$))/gi, '').replace(/\s+$/, '');
+}
+
+/**
+ * ESPN sometimes stamps a scoring play with a stale score (Oregon's 3rd-quarter TD
+ * at Michigan State showed 18-0 between 25-7 and 39-7). Walk the plays in order with
+ * a running score; a reported score that goes backwards or doesn't follow from the
+ * play is replaced by the running score plus what the play is worth.
+ */
+export function fixScoringScores(scoring, game) {
+  const homeId = String(game?.home?.team?.id ?? '');
+  const worth = (p) => {
+    const t = p.text || ''; const type = (p.type || '').toUpperCase();
+    if (type === 'FG' || /\bfield goal\b|\bFG GOOD\b/i.test(t)) return 3;
+    if (type === 'SF' || /\bsafety\b/i.test(t)) return 2;
+    if (type === 'TD' || /touchdown|for a TD/i.test(t)) {
+      if (/two[- ]point|2pt|2-pt/i.test(t)) return /(fail|no good|incomplete|unsuccessful)/i.test(t) ? 6 : 8;
+      if (/\(.*kick.*\)|\bPAT\b/i.test(t)) return /(miss|block|no good|fail)/i.test(t) ? 6 : 7;
+      return 6;
+    }
+    return null;
+  };
+  let a = 0; let h = 0;
+  for (const p of scoring) {
+    const ra = Number(p.away); const rh = Number(p.home);
+    const pts = worth(p);
+    const home = String(p.teamId) === homeId;
+    const okReported = Number.isFinite(ra) && Number.isFinite(rh) && ra >= a && rh >= h && (ra > a || rh > h)
+      && (pts == null || (home ? rh - h : ra - a) === pts || (ra - a) + (rh - h) <= 8);
+    if (!okReported && pts != null) {
+      if (home) h += pts; else a += pts;
+      p.away = a; p.home = h; p.fixed = true;
+    } else if (Number.isFinite(ra) && Number.isFinite(rh)) {
+      a = ra; h = rh;
+    }
+  }
+  return scoring;
 }

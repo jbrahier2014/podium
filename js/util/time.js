@@ -29,6 +29,12 @@ export function etISODate(d = new Date()) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+/**
+ * The "sports day" (Eastern): rolls over at 5 AM, not midnight, so Saturday's late
+ * games (still on at 12:30 AM Sunday) count as Saturday's, like TV listings.
+ */
+export function sportsDay(d = new Date()) { return etISODate(new Date(new Date(d).getTime() - 5 * 3600_000)); }
+
 /** "YYYYMMDD" — the format ESPN's endpoints expect. */
 export function etCompactDate(d = new Date()) { return etISODate(d).replaceAll('-', ''); }
 

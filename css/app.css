@@ -1031,7 +1031,7 @@ table.stats th:first-child, table.stats td:first-child { padding-left: var(--spa
 .statbar.rate .rb-half.left .rb-fill { right: 0; }
 .statbar.rate .rb-half.right .rb-fill { left: 0; }
 .statbar.rate .rb-fill.lead { background: var(--podium); }
-.statbar.rate .rb-half.none { background: transparent; }
+/* A 0 (or no attempts) shows the empty dark track, just no fill */
 .statbar.rate .sb-pct { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); margin-left: 6px; }
 .statbar.rate .sb-labels > .sb-val:last-child .sb-pct { margin-left: 0; margin-right: 6px; }
 .statbar.rate .sb-labels > .sb-val:last-child { display: inline-flex; flex-direction: row-reverse; align-items: baseline; }

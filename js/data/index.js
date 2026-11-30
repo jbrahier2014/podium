@@ -34,7 +34,7 @@
 import * as espn from './providers/espn.js';
 import * as mlb from './providers/mlb.js';
 import * as chsl from './chsl.js';
-import { monthDay } from '../util/time.js';
+import { sportsDay, monthDay } from '../util/time.js';
 import { cachedJSON } from '../store/cache.js';
 import { inSeason, seasonYear } from '../leagues.js';
 import { etISODate } from '../util/time.js';
@@ -114,13 +114,15 @@ export function getGame(league, gameId, opts = {}) {
 
 /** Today's games (Eastern date) for every in-season league. */
 export async function getTodayGames({ force = false } = {}) {
-  const today = etISODate();
+  // Today's slate by sports day (until 5 AM it's still last night's), plus any game
+  // that's live whatever its date
+  const today = sportsDay();
   const leagues = ['nfl', 'cfb', 'mlb'].filter((l) => inSeason(l));
   const results = await Promise.allSettled(leagues.map((l) =>
     getScoreboard(l, l === 'mlb' ? { date: today, force } : { force })));
   const out = {};
   results.forEach((r, i) => {
-    if (r.status === 'fulfilled') out[leagues[i]] = r.value.games.filter((g) => g.day === today);
+    if (r.status === 'fulfilled') out[leagues[i]] = r.value.games.filter((g) => g.day === today || g.status.state === 'in');
   });
   return out;
 }
