@@ -191,6 +191,12 @@ img { display: block; max-width: 100%; }
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
+/* Home-screen app: same spot, but pinned by its top edge (full height minus its own
+   height) instead of bottom: 0. iOS moves pinned bars using its own copy of the
+   screen size; after a screenshot that copy can be stale and shorter, which drags
+   anything pinned to the bottom up into the middle of the screen while things pinned
+   to the top (like the top bar) stay put. */
+html.standalone .tabbar { top: calc(100% - var(--tabbar-h) - var(--safe-bottom)); bottom: auto; }
 .tabbar a {
   position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -850,6 +856,14 @@ table.stats td.team .st-name { min-width: 0; overflow: hidden; text-overflow: el
 .big-play .grow { flex: 1; min-width: 0; }
 .big-play .bp-text { font: 400 14px/20px var(--font-sans); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .big-play .epa-chip { margin-top: 2px; font-size: 14px; }
+/* Tap a cut-off play to read all of it */
+.big-play .bp-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+.big-play .bp-side .chev { width: 16px; height: 16px; color: var(--ink-muted); visibility: hidden; transform: rotate(90deg); transition: transform 120ms linear; }
+.big-play.can-expand { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.big-play.can-expand .bp-side .chev { visibility: visible; }
+.big-play.open .bp-side .chev { transform: rotate(-90deg); }
+.big-play.open .bp-text { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.big-play.can-expand:focus-visible { outline: 2px solid var(--podium); outline-offset: -2px; }
 @media (max-width: 400px) { .tabs { gap: var(--space-4); } }
 
 /* ---------- Add to Home Screen ---------- */

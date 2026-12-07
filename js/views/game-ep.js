@@ -3,10 +3,13 @@
 // Math lives in ../data/ep.js; this file only draws.
 
 import { pctLabel } from '../util/prob.js';
-import { h, clear } from '../util/dom.js';
+import { h, clear, icon, ICONS } from '../util/dom.js';
 import { checkedYtg } from '../data/providers/espn.js';
 import { epValue, fourthDown, annotate, summarize, halfSeconds, scoreable } from '../data/ep.js';
-import { crest, badge, statBar, edgeBar, emptyState } from '../ui/components.js';
+import { crest, badge, statBar, edgeBar, emptyState, expandableRow } from '../ui/components.js';
+
+// Biggest plays the reader has opened (kept across live refreshes)
+const openPlays = new Set();
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...kids) => {
@@ -274,10 +277,11 @@ export function drawEPA(el, d, model) {
 
   el.append(h('div', { class: 'group-label' }, 'Biggest plays'), h('div', { class: 'card' }, sum.biggest.map((r) => {
     const team = teamById(g, r.offense);
-    return h('div', { class: 'big-play' },
+    const text = h('div', { class: 'bp-text' }, r.text);
+    return expandableRow(h('div', { class: 'big-play' },
       crest(team, 'sm'),
-      h('div', { class: 'grow' }, h('div', { class: 't-caption' }, `Q${r.period > 4 ? 'OT' : r.period} ${r.clock} · ${r.start?.text || ''} · EP ${fmtEP(r.epBefore)} → ${fmtEP(r.epAfter)}`), h('div', { class: 'bp-text' }, r.text)),
-      epaChip(r.epa));
+      h('div', { class: 'grow' }, h('div', { class: 't-caption' }, `Q${r.period > 4 ? 'OT' : r.period} ${r.clock} · ${r.start?.text || ''} · EP ${fmtEP(r.epBefore)} → ${fmtEP(r.epAfter)}`), text),
+      h('div', { class: 'bp-side' }, epaChip(r.epa), icon(ICONS.chevron))), text, `${g.id}:${r.id || r.text}`, openPlays);
   })));
   el.append(h('p', { class: 'footnote' }, `EPA = expected points after the play minus before. Success = positive EPA. ${modelNote(model)}`));
   return chart;

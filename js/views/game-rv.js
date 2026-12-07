@@ -2,9 +2,12 @@
 // diamond, run value on every plate appearance and pitch (Plays), and the Run value tab.
 // Math lives in ../data/rv.js; this file only draws.
 
-import { h, clear } from '../util/dom.js';
+import { h, clear, icon, ICONS } from '../util/dom.js';
 import { annotate, summarize, byPlateAppearance, reValue, ZONES } from '../data/rv.js';
-import { crest, badge, chips, statBar, edgeBar, emptyState } from '../ui/components.js';
+import { crest, badge, chips, statBar, edgeBar, emptyState, expandableRow } from '../ui/components.js';
+
+// Biggest pitches the reader has opened (kept across live refreshes)
+const openPitches = new Set();
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, ...kids) => {
@@ -189,12 +192,15 @@ export function drawRV(el, d, m, state) {
   }
 
   // Biggest moments
-  el.append(h('div', { class: 'group-label' }, 'Biggest pitches'), h('div', { class: 'card' }, sum.biggest.map((r) => h('div', { class: 'big-play' },
-    crest(teamOf(g, r.battingTeamId), 'sm'),
-    h('div', { class: 'grow' },
-      h('div', { class: 't-caption' }, `${r.half === 'top' ? 'Top' : 'Bot'} ${r.inning} · ${r.outsBefore} out · ${r.countBefore} · ${r.batter.name} vs ${r.pitcher.name}`),
-      h('div', { class: 'bp-text' }, [r.pitchName, r.speed ? `${Math.round(r.speed)} mph` : null, r.event || r.call].filter(Boolean).join(' · '))),
-    rvChip(r.rv)))));
+  el.append(h('div', { class: 'group-label' }, 'Biggest pitches'), h('div', { class: 'card' }, sum.biggest.map((r) => {
+    const text = h('div', { class: 'bp-text' }, [r.pitchName, r.speed ? `${Math.round(r.speed)} mph` : null, r.event || r.call].filter(Boolean).join(' · '));
+    return expandableRow(h('div', { class: 'big-play' },
+      crest(teamOf(g, r.battingTeamId), 'sm'),
+      h('div', { class: 'grow' },
+        h('div', { class: 't-caption' }, `${r.half === 'top' ? 'Top' : 'Bot'} ${r.inning} · ${r.outsBefore} out · ${r.countBefore} · ${r.batter.name} vs ${r.pitcher.name}`),
+        text),
+      h('div', { class: 'bp-side' }, rvChip(r.rv), icon(ICONS.chevron))), text, `${g.id}:${r.id || r.inning + r.half + r.countBefore}`, openPitches);
+  })));
   el.append(h('p', { class: 'footnote' }, `Run value = change in run expectancy (bases, outs and count) plus runs scored, for the batting team (the classic Statcast definition; Savant’s current per-pitch numbers use a different formula). ${m.isDefault ? 'Using a standard run-expectancy table until the nightly job builds one from Statcast.' : `Run expectancy built from ${m.n ? `${Number(m.n).toLocaleString()} ` : ''}${m.season} Statcast pitches.`}`));
   return chart;
 }

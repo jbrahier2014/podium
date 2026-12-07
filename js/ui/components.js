@@ -295,6 +295,39 @@ export function listRow({ href, onclick, iconName, leading, title, sub, detail, 
     chevron ? icon(ICONS.chevron) : null);
 }
 
+// ---------------------------------------------------------------- Expandable row
+/**
+ * Text shown as two lines that opens in place when tapped. Only rows whose text is
+ * actually cut off become tappable (and get a chevron). `openKeys` remembers which
+ * rows are open so a live refresh redraws them still open.
+ */
+export function expandableRow(row, textEl, key, openKeys) {
+  const set = (open) => {
+    row.classList.toggle('open', open);
+    row.setAttribute('aria-expanded', String(open));
+    if (open) openKeys?.add(key); else openKeys?.delete(key);
+  };
+  const check = () => {
+    if (!textEl.isConnected || row.classList.contains('open')) return;
+    const cut = textEl.scrollHeight > textEl.clientHeight + 1;
+    row.classList.toggle('can-expand', cut);
+    if (cut) { row.setAttribute('role', 'button'); row.tabIndex = 0; row.setAttribute('aria-expanded', 'false'); }
+    else { row.removeAttribute('role'); row.removeAttribute('tabindex'); row.removeAttribute('aria-expanded'); }
+  };
+  const toggle = () => {
+    if (!row.classList.contains('can-expand')) return;
+    if (getSelection?.()?.toString()) return; // selecting text, not tapping
+    set(!row.classList.contains('open'));
+  };
+  row.addEventListener('click', toggle);
+  row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  if (openKeys?.has(key)) { row.classList.add('can-expand', 'open'); row.setAttribute('role', 'button'); row.tabIndex = 0; row.setAttribute('aria-expanded', 'true'); }
+  // Measure once it's on screen, and again if the width changes (rotation)
+  if ('ResizeObserver' in window) new ResizeObserver(check).observe(textEl);
+  else requestAnimationFrame(check);
+  return row;
+}
+
 // ---------------------------------------------------------------- Sparkline
 /** Tiny trend line (inline SVG). values: numbers (nulls skipped). Ink-colored, last point marked. */
 export function sparkline(values, { width = 64, height = 20, label } = {}) {

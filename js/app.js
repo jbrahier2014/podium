@@ -17,6 +17,9 @@ document.documentElement.classList.toggle('standalone', isStandalone);
 // leaving the tab bar floating mid-screen. The visual viewport says where the
 // visible part really is; once everything has settled, nudge the bars back onto it.
 // Never during scrolling: the rubber-band bounce moves the viewport on purpose.
+// (The screenshot case is different: iOS reports everything in place but draws the
+// bar against a stale screen size. app.css pins the tab bar by its top edge in the
+// home-screen app for that; this check stays as a backstop.)
 const standalone = () => navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
 // The phone's real screen height (portrait or landscape), which iOS can't get wrong
