@@ -25,6 +25,7 @@ const ROUTES = [
   ['standings', () => import('./views/standings.js')],
   ['standings/:league', () => import('./views/standings.js')],
   ['polls', () => import('./views/polls.js')],
+  ['cfp', () => import('./views/cfp.js')],
   ['chsl', () => import('./views/chsl.js')],
   ['chsl/team/:id', () => import('./views/chsl.js')],
   ['chsl/:sport', () => import('./views/chsl.js')],

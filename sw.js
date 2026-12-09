@@ -7,7 +7,7 @@
 // - Team logos (ESPN / MLB image hosts): cache first — they almost never change.
 // - Live data APIs: not touched here; js/store/cache.js handles those in IndexedDB.
 
-const VERSION = 'v20261207-082835';
+const VERSION = 'v20261209-145428';
 const SHELL = `podium-shell-${VERSION}`;
 const IMAGES = 'podium-images-v1';
 
@@ -57,6 +57,8 @@ const PRECACHE = [
   'js/views/game-rv.js',
   'js/util/prob.js',
   'js/views/polls.js',
+  'js/views/cfp.js',
+  'js/data/cfp.js',
   'js/views/more.js',
   'js/views/glossary.js',
   'js/views/settings.js',

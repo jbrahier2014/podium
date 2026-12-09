@@ -13,6 +13,8 @@ export const ICONS = {
   more: svg('<path d="M5 12h2M11 12h2M17 12h2"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   chevron: svg('<path d="M9 5l7 7-7 7"/>', 'icon chev'),
+  // Playoff bracket: two pairs feeding one line
+  bracket: svg('<path d="M3 5h6v6H3M3 13h6v6H3M9 8h5v8H9M14 12h7"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   minus: svg('<path d="M5 12h14"/>'),
   up: svg('<path d="M6 15l6-6 6 6"/>'),

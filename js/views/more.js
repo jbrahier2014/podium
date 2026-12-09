@@ -12,6 +12,7 @@ export default {
     ctx.el.append(
       ...pageTitle('More'),
       h('div', { class: 'list' },
+        listRow({ href: '#/cfp', iconName: 'bracket', title: 'College Football Playoff', sub: 'Bracket and title chances' }),
         listRow({ href: '#/polls', iconName: 'standings', title: 'College polls', sub: 'CFP rankings and AP Top 25, any week' }),
         listRow({ href: '#/glossary', iconName: 'book', title: 'Glossary', sub: 'Every stat, with its formula' }),
         listRow({ href: '#/settings', iconName: 'settings', title: 'Settings' }),

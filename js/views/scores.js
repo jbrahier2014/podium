@@ -42,10 +42,16 @@ export default {
       h('span', { class: 'jt-icon' }, icon(ICONS[iconName])),
       h('span', { class: 'jt-text' }, h('span', { class: 'jt-title' }, title), h('span', { class: 'jt-sub' }, sub)),
       h('span', { class: 'jt-chev' }, icon(ICONS.chevron)));
-    const jumps = h('div', { class: 'jump-tiles' },
+    // December through the title game, the playoff joins them: three equal tiles
+    const playoffTime = lg === 'cfb' && [11, 0].includes(new Date().getMonth());
+    const playoff = playoffTime ? tile('#/cfp', 'bracket', 'Playoff', 'Bracket') : null;
+    const jumps = h('div', { class: `jump-tiles${playoff ? ' three' : ''}` },
+      playoff,
       ...(lg === 'cfb' ? [tile('#/polls', 'signal', 'Polls', 'CFP · AP')] : []),
       tile(`#/standings/${lg}`, 'standings', 'Standings', lg === 'cfb' ? 'By conference' : lg === 'nfl' ? 'Divisions · playoff seeds' : 'Divisions · wild card'));
 
+    // What's happening in the playoff, on the tile ("Starts Dec 18", "Live now", "Next: Jan 1")
+    if (playoff) import('../data/cfp.js').then((m) => m.cfpStatus()).then((txt) => { if (txt) playoff.querySelector('.jt-sub').textContent = txt; }).catch(() => {});
     const controls = h('div');
     const body = h('div', {}, skeletonList());
     ctx.el.append(
