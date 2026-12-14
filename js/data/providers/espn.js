@@ -59,12 +59,6 @@ export async function teamIndex(league) {
   return indexCache[league];
 }
 
-/** "Jerome Bettis Jr." -> "J. Bettis Jr." (box scores; ESPN omits short names for college) */
-function shortPlayer(name) {
-  const parts = String(name || '').trim().split(/\s+/);
-  return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(' ')}` : (name || '');
-}
-
 // ---------------------------------------------------------------- status
 function periodLabel(p) {
   if (p <= 4) return `Q${p}`;
@@ -142,35 +136,13 @@ export function normalizeEvent(league, ev, idx) {
     note: comp.notes?.[0]?.headline || null,
     week: ev.week?.number ?? null,
     seasonType: ev.season?.type ?? ev.seasonType?.type ?? null,
-    odds: parseOdds(comp.odds?.[0], home, away),
-    // Live win probability for the home team (0..1), when ESPN has it
-    winProbHome: status.state === 'in' && sit?.lastPlay?.probability?.homeWinPercentage != null ? Number(sit.lastPlay.probability.homeWinPercentage) : null,
-    postseason: Number(ev.season?.type ?? ev.seasonType?.type) === 3,
     situation: status.state === 'in' && sit ? {
       possession: sit.possession ? String(sit.possession) : null,
       downDistance: sit.downDistanceText || null,
-      // Between plays with no down (kickoffs, PATs, just after a turnover) ESPN leaves out
-      // down & distance: keep where the ball is, and whether a kickoff is next
-      spot: sit.possessionText || null,
-      kickoff: /touchdown|extra point|two-point|field goal good|safety|kickoff/i.test(sit.lastPlay?.type?.text || ''),
       redZone: !!sit.isRedZone,
       lastPlay: sit.lastPlay?.text || null,
     } : null,
   };
-}
-
-/**
- * Betting line from ESPN's scoreboard ("MIA -7.5", "EVEN"):
- * { favorite: teamId|null, line: points (>= 0), total, text }.
- */
-function parseOdds(o, home, away) {
-  if (!o?.details) return null;
-  const text = String(o.details).trim();
-  if (/^even|pk|pick/i.test(text)) return { favorite: null, line: 0, total: o.overUnder ?? null, text: 'Pick\u2019em' };
-  const m = text.match(/^([A-Z0-9&]+)\s+(-?\d+(?:\.\d+)?)$/i);
-  if (!m) return null;
-  const byAbbr = [home, away].find((c) => c?.team?.abbreviation === m[1]);
-  return { favorite: byAbbr ? String(byAbbr.team.id) : null, line: Math.abs(Number(m[2])), total: o.overUnder ?? null, text };
 }
 
 // ---------------------------------------------------------------- scoreboard
@@ -269,8 +241,6 @@ function statValue(display, kind, sep = '-') {
   return Number(s) || 0;
 }
 
-const attempts = (display, sep = '-') => Number(String(display ?? '').trim().split(sep)[1]) || 0;
-
 const clockSeconds = (c) => { const [m, s] = String(c || '0:00').split(':').map(Number); return (m || 0) * 60 + (s || 0); };
 
 /** Minutes of game time elapsed at a play (regulation quarters are 15 min). */
@@ -330,10 +300,9 @@ export async function getGame(league, gameId, { force = false } = {}) {
     clock: p.clock?.displayValue || '',
     teamId: abbrToId.get(p.team?.abbreviation) || String(p.team?.id || ''),
     type: p.type?.abbreviation || '',
-    text: dropFirstDownTag(p.text),
+    text: p.text,
     away: p.awayScore, home: p.homeScore,
   }));
-  fixScoringScores(scoring, game);
 
   // Drives and plays (newest first)
   const drives = [...(j.drives?.previous || []), ...(j.drives?.current ? [j.drives.current] : [])];
@@ -349,42 +318,12 @@ export async function getGame(league, gameId, { force = false } = {}) {
       sub: d.description || '',
       scoring: !!d.isScore,
       items: (d.plays || []).slice().reverse().map((p) => ({
-        id: String(p.id),
         meta: `${periodLabel(p.period?.number || 1)} ${p.clock?.displayValue || ''}${p.start?.downDistanceText ? ` · ${p.start.downDistanceText}` : ''}`,
-        text: p.scoringPlay ? dropFirstDownTag(p.text) : p.text,
+        text: p.text,
         scoring: !!p.scoringPlay,
       })),
     };
   });
-
-  // Chronological plays with field position, for expected points (js/data/ep.js)
-  const toSecs = (c) => { const m = String(c?.displayValue || '').match(/(\d+):(\d+)/); return m ? Number(m[1]) * 60 + Number(m[2]) : Number(c?.value) || 0; };
-  const spot = (x) => {
-    if (!x) return null;
-    const team = x.team?.id != null ? String(x.team.id) : null;
-    const text = x.downDistanceText || '';
-    return { down: x.down, distance: x.distance, ytg: checkedYtg(x.yardsToEndzone, team, text || x.possessionText, abbrToId), team, text };
-  };
-  const pbp = [];
-  uniqueDrives.forEach((d) => (d.plays || []).forEach((p) => pbp.push({
-    id: String(p.id), seq: Number(p.sequenceNumber) || 0,
-    period: p.period?.number || 1, clockSecs: toSecs(p.clock), clock: p.clock?.displayValue || '',
-    type: p.type?.text || '', text: p.text || '',
-    offense: String(p.start?.team?.id || d.team?.id || abbrToId.get(d.team?.abbreviation) || ''),
-    start: spot(p.start), end: spot(p.end),
-    homeScore: p.homeScore, awayScore: p.awayScore, scoring: !!p.scoringPlay,
-  })));
-  if (pbp.every((p) => p.seq)) pbp.sort((a, b) => a.seq - b.seq);
-
-  // ESPN's game header can lag the play-by-play (e.g. still "Halftime" after the
-  // third quarter has started). If the latest play is further along, trust it.
-  if (game.status.state === 'in' && pbp.length) {
-    const lp = [...pbp].reverse().find((p) => p.period && p.clock);
-    const sp = Number(game.status.period) || 0;
-    if (lp && (lp.period > sp || (game.status.detail === 'Half' && lp.period >= 3))) {
-      game.status = { ...game.status, period: lp.period, clock: lp.clock, detail: `${periodLabel(lp.period)} ${lp.clock}` };
-    }
-  }
 
   // Win probability (home team, 0-100) against game minutes
   const wpRaw = j.winprobability || [];
@@ -404,10 +343,6 @@ export async function getGame(league, gameId, { force = false } = {}) {
     const next = winProb.slice(i + 1).find((q) => q.x != null);
     pt.x = prev && next ? (prev.x + next.x) / 2 : prev ? prev.x : next ? next.x : 0;
   });
-  // Game time only moves forward: a play ESPN files out of order mustn't pull the
-  // line back toward the start (that drew a stray stroke across the chart).
-  let maxX = 0;
-  winProb.forEach((pt) => { maxX = Math.max(maxX, pt.x); pt.x = maxX; });
 
   // Team stats comparison
   const boxTeams = j.boxscore?.teams || [];
@@ -419,8 +354,6 @@ export async function getGame(league, gameId, { force = false } = {}) {
     away: statValue(pick(awayStats, name), kind, sep), home: statValue(pick(homeStats, name), kind, sep),
     awayDisplay: String(pick(awayStats, name)).trim(), homeDisplay: String(pick(homeStats, name)).trim(),
     lowerIsBetter: lower,
-    // Conversions (3rd/4th down, red zone, completions): made out of attempts
-    ...(kind === 'ratio' ? { rate: true, awayAtt: attempts(pick(awayStats, name), sep), homeAtt: attempts(pick(homeStats, name), sep) } : {}),
   })) : [];
 
   // Box score: player lines by category
@@ -432,7 +365,7 @@ export async function getGame(league, gameId, { force = false } = {}) {
     return WANT.map((cat) => t.statistics?.find((s) => s.name === cat)).filter((s) => s && s.athletes?.length).map((s) => ({
       title: TITLES[s.name] || s.name,
       labels: s.labels || [],
-      rows: s.athletes.slice(0, s.name === 'defensive' ? 8 : 6).map((a) => ({ name: a.athlete?.shortName || shortPlayer(a.athlete?.displayName), values: a.stats || [] })),
+      rows: s.athletes.slice(0, s.name === 'defensive' ? 8 : 6).map((a) => ({ name: a.athlete?.shortName || a.athlete?.displayName, values: a.stats || [] })),
       totals: s.totals || null,
     }));
   };
@@ -449,7 +382,7 @@ export async function getGame(league, gameId, { force = false } = {}) {
     ['Attendance', j.gameInfo?.attendance ? Number(j.gameInfo.attendance).toLocaleString('en-US') : null],
   ].filter(([, v]) => v).map(([label, value]) => ({ label, value }));
 
-  return { game, linescore, scoring, plays, pbp, winProb, teamStats, box, info, savedAt, stale, sideOf };
+  return { game, linescore, scoring, plays, winProb, teamStats, box, info, savedAt, stale, sideOf };
 }
 
 // ---------------------------------------------------------------- standings
@@ -605,67 +538,4 @@ export async function getTeamStats(league, teamId, season) {
     }).filter((r) => r.raw != null),
   })).filter((g) => g.rows.length);
   return { groups, games };
-}
-
-/**
- * Yards to the end zone for the team with the ball, checked against ESPN's own spot
- * text ("1st & 10 at BYU 22", or possessionText "BYU 22"). ESPN's yardsToEndzone is
- * sometimes measured toward the wrong goal (seen around quarter breaks, when teams
- * switch ends), which put Utah at its "own 22" while the text said BYU 22. The text
- * names the side of the field, so when the two disagree the text wins.
- */
-export function checkedYtg(ytg, teamId, text, abbrToId) {
-  const m = String(text || '').match(/(?:^|\bat\s+)([A-Za-z&.'-]+)\s+(\d{1,2})\s*$/);
-  const n = m && Number(m[2]);
-  if (!n || n < 1 || n > 50) return ytg;
-  if (n === 50) return 50;
-  const side = [...abbrToId].find(([abbr]) => String(abbr || '').toUpperCase() === m[1].toUpperCase())?.[1];
-  if (!side || !teamId) return ytg;
-  const fromText = side === teamId ? 100 - n : n;
-  return ytg == null || Math.abs(fromText - ytg) > 1 ? fromText : ytg;
-}
-
-/**
- * The stat crew tags any play that reaches the line to gain with "1ST DOWN", touchdowns
- * included (they count as first downs in the stats). On a scoring play the tag only
- * reads oddly, so it's dropped from the text; the first-down counts are unchanged.
- */
-export function dropFirstDownTag(text) {
-  return String(text || '').replace(/,?\s*\b1ST DOWN(?:\s+[A-Z]{2,})?\b\.?(?=\s*(?:[,.)]|$))/gi, '').replace(/\s+$/, '');
-}
-
-/**
- * ESPN sometimes stamps a scoring play with a stale score (Oregon's 3rd-quarter TD
- * at Michigan State showed 18-0 between 25-7 and 39-7). Walk the plays in order with
- * a running score; a reported score that goes backwards or doesn't follow from the
- * play is replaced by the running score plus what the play is worth.
- */
-export function fixScoringScores(scoring, game) {
-  const homeId = String(game?.home?.team?.id ?? '');
-  const worth = (p) => {
-    const t = p.text || ''; const type = (p.type || '').toUpperCase();
-    if (type === 'FG' || /\bfield goal\b|\bFG GOOD\b/i.test(t)) return 3;
-    if (type === 'SF' || /\bsafety\b/i.test(t)) return 2;
-    if (type === 'TD' || /touchdown|for a TD/i.test(t)) {
-      if (/two[- ]point|2pt|2-pt/i.test(t)) return /(fail|no good|incomplete|unsuccessful)/i.test(t) ? 6 : 8;
-      if (/\(.*kick.*\)|\bPAT\b/i.test(t)) return /(miss|block|no good|fail)/i.test(t) ? 6 : 7;
-      return 6;
-    }
-    return null;
-  };
-  let a = 0; let h = 0;
-  for (const p of scoring) {
-    const ra = Number(p.away); const rh = Number(p.home);
-    const pts = worth(p);
-    const home = String(p.teamId) === homeId;
-    const okReported = Number.isFinite(ra) && Number.isFinite(rh) && ra >= a && rh >= h && (ra > a || rh > h)
-      && (pts == null || (home ? rh - h : ra - a) === pts || (ra - a) + (rh - h) <= 8);
-    if (!okReported && pts != null) {
-      if (home) h += pts; else a += pts;
-      p.away = a; p.home = h; p.fixed = true;
-    } else if (Number.isFinite(ra) && Number.isFinite(rh)) {
-      a = ra; h = rh;
-    }
-  }
-  return scoring;
 }
