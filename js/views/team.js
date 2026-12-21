@@ -70,10 +70,17 @@ export default {
     const load = (key, fn) => (cache[key] ||= fn().catch((err) => { delete cache[key]; throw err; }));
     const schedule = () => load('schedule', () => getTeamSchedule(league, id));
 
-    // Header line: record and standing
-    schedule().then((s) => {
+    // Header line: record and standing. For the NFL the place comes from the same
+    // standings as the Standings tab (tiebreakers applied), not ESPN's summary line,
+    // which calls every team tied for a division lead "1st".
+    const nflPlace = league === 'nfl' ? load('standings', () => getStandings(league)).then((st) => {
+      const group = st.views.division?.groups.find((g) => g.rows.some((r) => r.team.id === String(id)));
+      const row = group?.rows.find((r) => r.team.id === String(id));
+      return row ? `${ordinal(row.rank)} in ${group.name}` : null;
+    }).catch(() => null) : Promise.resolve(null);
+    Promise.all([schedule(), nflPlace]).then(([s, place]) => {
       const conf = team.conference;
-      meta.textContent = [s.record, league === 'cfb' ? conf : s.standing].filter(Boolean).join(' · ') || LEAGUES[league].longName;
+      meta.textContent = [s.record, league === 'cfb' ? conf : place || s.standing].filter(Boolean).join(' · ') || LEAGUES[league].longName;
     }).catch(() => {});
 
     let token = 0;
