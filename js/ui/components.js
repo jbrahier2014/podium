@@ -147,7 +147,7 @@ function footballIcon() {
   return el;
 }
 
-export function scoreCard({ competition, status, clock, home, away, href, foot }) {
+export function scoreCard({ competition, status, clock, home, away, href, foot, tv }) {
   const final = status === 'final';
   const loser = final && home.score !== away.score ? (home.score < away.score ? 'home' : 'away') : null;
   const statusBadge = status === 'live'
@@ -162,7 +162,8 @@ export function scoreCard({ competition, status, clock, home, away, href, foot }
     h('div', { class: 'sc-head' }, h('span', { class: 'sc-comp' }, competition || ''), statusBadge),
     row(away, 'away'),
     row(home, 'home'),
-    foot ? h('div', { class: 'sc-foot' }, foot) : null);
+    foot || tv ? h('div', { class: 'sc-foot' }, h('span', { class: 'sc-ft' }, foot || ''),
+      tv ? h('span', { class: 'sc-tv', title: 'TV' }, icon(ICONS.tv), tv) : null) : null);
 }
 
 // ---------------------------------------------------------------- PeriodPicker

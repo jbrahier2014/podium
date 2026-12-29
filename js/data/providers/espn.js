@@ -233,11 +233,25 @@ export async function getTeamSchedule(league, teamId, { force = false } = {}) {
   const url = `${BASE}/${PATH[league]}/teams/${teamId}/schedule`;
   const { data } = await cachedJSON(url, { ttlMs: 10 * MIN, force });
   const idx = await teamIndex(league);
+  // ESPN's summary line calls every team tied for a division lead "1st". For the NFL,
+  // take the place from the standings instead (tiebreakers applied), so the header and
+  // Home card say what the Standings tables show; ESPN's line if they don't load.
+  const place = league === 'nfl' ? await divisionPlace(teamId).catch(() => null) : null;
   return {
     record: data.team?.recordSummary || null,
-    standing: data.team?.standingSummary || null,
+    standing: place || data.team?.standingSummary || null,
     games: (data.events || []).map((ev) => normalizeEvent(league, ev, idx)),
   };
+}
+
+const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th'}`;
+
+/** "2nd in NFC North": a team's place in its division, from the standings. */
+async function divisionPlace(teamId) {
+  const st = await getStandings('nfl');
+  const group = st.views.division?.groups.find((g) => g.rows.some((r) => r.team.id === String(teamId)));
+  const row = group?.rows.find((r) => r.team.id === String(teamId));
+  return row ? `${ordinal(row.rank)} in ${group.name}` : null;
 }
 
 export const describeWeek = (w) => (w ? `${w.label}${w.detail ? ` · ${w.detail}` : ''}` : '');

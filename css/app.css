@@ -634,7 +634,11 @@ details.gloss[open] summary .chev { transform: rotate(90deg); }
 .section-header + div > .group-label:first-child { margin-top: 0; }
 .scorecard .sc-comp { flex: 1; min-width: 0; }
 .scorecard .sc-head .badge { flex: none; }
-.scorecard .sc-foot { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Bottom line: situation or venue on the left, the channel in the right corner */
+.scorecard .sc-foot { display: flex; align-items: center; gap: var(--space-2); }
+.scorecard .sc-ft { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scorecard .sc-tv { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 55%; font: 600 12px/16px var(--font-sans); color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scorecard .sc-tv .icon { width: 13px; height: 13px; flex: none; stroke-width: 2; }
 .game-list { grid-template-columns: minmax(0, 1fr); }
 
 /* ---------- Game detail ---------- */

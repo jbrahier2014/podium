@@ -13,6 +13,8 @@ export const ICONS = {
   more: svg('<path d="M5 12h2M11 12h2M17 12h2"/>'),
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   chevron: svg('<path d="M9 5l7 7-7 7"/>', 'icon chev'),
+  // TV: a screen on a stand (the channel on game cards)
+  tv: svg('<rect x="3" y="5" width="18" height="12"/><path d="M8 21h8M12 17v4"/>'),
   // Playoff bracket: two pairs feeding one line
   bracket: svg('<path d="M3 5h6v6H3M3 13h6v6H3M9 8h5v8H9M14 12h7"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),

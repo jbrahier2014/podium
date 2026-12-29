@@ -69,9 +69,16 @@ const cardSide = (s, g) => ({
  *   showLeague: prefix the overline with NFL / CFB / MLB (mixed lists)
  *   showDay:    include the day for upcoming games that aren't today
  */
+/** The channel, short: "ABC, ESPN" (at most two; ESPN sometimes lists five). */
+export function tvText(g) {
+  const names = [...new Set(String(g.broadcast || '').split(',').map((x) => x.trim()).filter(Boolean))];
+  return names.length ? names.slice(0, 2).join(', ') : null;
+}
+
 export function gameCard(g, { showLeague = false, showDay = false } = {}) {
-  const context = [showLeague ? LEAGUES[g.league].name : null, g.note || g.broadcast]
-    .filter(Boolean).join(' · ');
+  // The top line is the game's name (a bowl, a playoff round) when it has one; the
+  // channel always goes in the bottom corner of upcoming and live games
+  const context = [showLeague ? LEAGUES[g.league].name : null, g.note].filter(Boolean).join(' · ');
   const state = g.status.state === 'in' ? 'live' : g.status.state === 'post' ? 'final' : 'upcoming';
   return scoreCard({
     competition: context,
@@ -81,6 +88,7 @@ export function gameCard(g, { showLeague = false, showDay = false } = {}) {
     away: cardSide(g.away, g),
     href: g.href !== undefined ? g.href : `#/game/${g.league}/${g.id}`,
     foot: footText(g),
+    tv: state === 'final' ? null : tvText(g),
   });
 }
 
